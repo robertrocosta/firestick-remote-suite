@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0B0F17">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Fire Stick Controle</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <style>
+    :root {
+      --bg: #080c14;
+      --shell: #121826;
+      --shell-border: #22304a;
+      --btn: #1b2438;
+      --btn-hover: #24314b;
+      --btn-active: #0e3854;
+      --cyan: #00e5ff;
+      --orange: #ff9900;
+      --danger: #ff3b5c;
+      --ok-green: #22c55e;
+      --warn: #f59e0b;
+      --text: #eef6ff;
+      --muted: #8fa3bf;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    input, select { user-select: text; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #101b33 0%, var(--bg) 68%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 14px 12px 28px;
+    }
+    .app-wrap {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: linear-gradient(180deg, #161f31 0%, var(--shell) 100%);
+      border: 1px solid var(--shell-border);
+      border-radius: 22px;
+      padding: 14px 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .led {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--danger);
+      box-shadow: 0 0 8px var(--danger);
+    }
+    .led.connected { background: var(--ok-green); box-shadow: 0 0 10px var(--ok-green); }
+    .led.unauthorized { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+    .status-text {
+      font-size: 0.9rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .status-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+    .chip-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .chip-btn {
+      background: var(--btn);
+      color: var(--text);
+      border: 1px solid var(--shell-border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip-btn:active { transform: scale(0.95); border-color: var(--cyan); }
+    .conn-panel {
+      display: none;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      flex-direction: column;
+      gap: 8px;
+    }
+    .conn-panel.open { display: flex; }
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      background: #0b101b;
+      color: var(--text);
+      border: 1px solid #2b3d5f;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--cyan); }
+    .btn-primary {
+      background: linear-gradient(135deg, #00b8d4 0%, #0284c7 100%);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-primary:active { transform: scale(0.96); }
+    .btn-secondary {
+      background: var(--btn);
+      color: var(--cyan);
+      border: 1px solid #2a466b;
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .btn-secondary:active { transform: scale(0.96); }
+    .found-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .found-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0d1422;
+      border: 1px solid #253655;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .found-item:hover { border-color: var(--cyan); }
+
+    /* Corpo do Controle */
+    .remote-body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 16px 20px;
+      border-radius: 30px;
+    }
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand-badge {
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--orange);
+      font-weight: 800;
+    }
+    .rbtn {
+      background: var(--btn);
+      color: var(--text);
+      border: 1px solid #263654;
+      border-radius: 16px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.07s ease, background 0.1s ease, border-color 0.1s ease;
+    }
+    .rbtn:hover { background: var(--btn-hover); }
+    .rbtn:active, .rbtn.pressed {
+      transform: scale(0.93);
+      background: var(--btn-active);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+    .rbtn-round {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      font-size: 1.15rem;
+    }
+    .rbtn-power {
+      color: #ff6b81;
+      border-color: rgba(255, 59, 92, 0.35);
+    }
+    .rbtn-power:active { border-color: var(--danger); background: rgba(255, 59, 92, 0.22); }
+
+    /* D-Pad Circular */
+    .dpad-ring {
+      position: relative;
+      width: 232px;
+      height: 232px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #182338 0%, #0f1625 100%);
+      border: 2px solid #273959;
+      box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.6), 0 8px 24px rgba(0, 0, 0, 0.4);
+      display: grid;
+      grid-template-columns: 1fr 84px 1fr;
+      grid-template-rows: 1fr 84px 1fr;
+      padding: 10px;
+      gap: 4px;
+      align-items: center;
+      justify-items: center;
+    }
+    .dpad-dir {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 1.55rem;
+      border-radius: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dpad-dir:active, .dpad-dir.pressed {
+      background: rgba(0, 229, 255, 0.18);
+      color: var(--cyan);
+      transform: scale(0.93);
+    }
+    .dpad-ok {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #21304b, #141d30);
+      border: 2px solid #35507d;
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+    .dpad-ok:active, .dpad-ok.pressed {
+      transform: scale(0.92);
+      border-color: var(--cyan);
+      background: #0d3a58;
+      box-shadow: 0 0 16px rgba(0, 229, 255, 0.4);
+    }
+
+    .row-3 {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .row-3 .rbtn {
+      height: 56px;
+      font-size: 1.15rem;
+    }
+    .btn-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .vol-pill {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    .vol-pill .rbtn {
+      height: 50px;
+      font-size: 0.98rem;
+    }
+
+    /* Teclado para TV */
+    .kbd-box {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .section-title {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 700;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .kbd-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Apps */
+    .apps-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .app-btn {
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 14px;
+      padding: 12px 6px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      text-align: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.28);
+      transition: transform 0.08s ease;
+    }
+    .app-btn:active { transform: scale(0.94); }
+    .other-apps {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .other-apps.open { display: flex; }
+    select {
+      background: #0b101b;
+      color: var(--text);
+      border: 1px solid #2b3d5f;
+      border-radius: 10px;
+      padding: 9px;
+      font-size: 0.88rem;
+      width: 100%;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      color: #fff;
+      border: 1px solid var(--cyan);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: none;
+      z-index: 50;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: #141c2c;
+      border: 1px solid var(--cyan);
+      border-radius: 20px;
+      padding: 18px;
+      line-height: 1.48;
+      font-size: 0.9rem;
+    }
+    .modal h3 { margin: 0 0 10px; color: var(--cyan); font-size: 1.05rem; }
+    .modal ol { padding-left: 20px; margin: 8px 0 14px; }
+    .modal li { margin-bottom: 7px; }
+  </style>
+</head>
+<body>
+  <div class="app-wrap">
+    <div class="card">
+      <div class="status-row">
+        <div class="status-left">
+          <span class="led" id="led"></span>
+          <div style="min-width:0">
+            <div class="status-text" id="statusTitle">Verificando Fire Stick...</div>
+            <div class="status-sub" id="statusSub">Toque em Configurar para conectar na TV</div>
+          </div>
+        </div>
+        <div class="chip-actions">
+          <button class="chip-btn" id="btnHelp">? ADB</button>
+          <button class="chip-btn" id="btnToggleConn">Configurar</button>
+        </div>
+      </div>
+
+      <div class="conn-panel" id="connPanel">
+        <div class="input-row">
+          <input type="text" id="ipInput" placeholder="IP do Fire Stick (ex: 192.168.x.x)">
+          <button class="btn-primary" id="btnConnect">Conectar</button>
+        </div>
+        <div class="input-row">
+          <button class="btn-secondary" id="btnDiscover" style="flex:1">🔍 Buscar na Rede Wi-Fi</button>
+          <button class="btn-secondary" id="btnDisconnect">Desconectar</button>
+        </div>
+        <div class="found-list" id="foundList"></div>
+      </div>
+    </div>
+
+    <div class="card remote-body">
+      <div class="top-bar">
+        <button class="rbtn rbtn-round rbtn-power" data-key="power" title="Ligar / Suspender">⏻</button>
+        <span class="brand-badge">Fire TV Remote</span>
+        <div style="display:flex; gap:8px;">
+          <button class="rbtn rbtn-round" data-key="search" title="Buscar na TV">🔍</button>
+          <button class="rbtn rbtn-round" data-app="settings" title="Configurações da TV">⚙</button>
+        </div>
+      </div>
+
+      <div class="dpad-ring">
+        <div></div>
+        <button class="dpad-dir" data-key="up" aria-label="Cima">▲</button>
+        <div></div>
+        <button class="dpad-dir" data-key="left" aria-label="Esquerda">◀</button>
+        <button class="dpad-ok" data-key="ok" aria-label="OK">OK</button>
+        <button class="dpad-dir" data-key="right" aria-label="Direita">▶</button>
+        <div></div>
+        <button class="dpad-dir" data-key="down" aria-label="Baixo">▼</button>
+        <div></div>
+      </div>
+
+      <div class="row-3">
+        <button class="rbtn" data-key="back"><span>↩</span><span class="btn-label">Voltar</span></button>
+        <button class="rbtn" data-key="home" data-longpress="true"><span>⌂</span><span class="btn-label">Home</span></button>
+        <button class="rbtn" data-key="menu"><span>☰</span><span class="btn-label">Menu</span></button>
+      </div>
+
+      <div class="row-3">
+        <button class="rbtn" data-key="rewind"><span>⏪</span><span class="btn-label">Voltar</span></button>
+        <button class="rbtn" data-key="play_pause"><span>⏯</span><span class="btn-label">Play/Pause</span></button>
+        <button class="rbtn" data-key="fast_forward"><span>⏩</span><span class="btn-label">Avançar</span></button>
+      </div>
+
+      <div class="vol-pill">
+        <button class="rbtn" data-key="vol_down"><span>🔉 Vol −</span></button>
+        <button class="rbtn" data-key="mute"><span>🔇 Mudo</span></button>
+        <button class="rbtn" data-key="vol_up"><span>🔊 Vol +</span></button>
+      </div>
+
+      <div class="kbd-box">
+        <div class="section-title"><span>Digitar na TV</span><span style="font-weight:500">Enter confirma</span></div>
+        <div class="input-row">
+          <input type="text" id="textInput" placeholder="Digite pesquisa ou senha...">
+          <button class="btn-primary" id="btnSendText">Enviar</button>
+        </div>
+        <div class="kbd-actions">
+          <button class="btn-secondary" data-key="del" style="flex:1">⌫ Apagar</button>
+          <button class="btn-secondary" data-key="enter" style="flex:1">↵ Enter / Buscar</button>
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>Atalhos de Apps</span>
+        <button class="chip-btn" id="btnMoreApps" style="padding:4px 8px; font-size:0.74rem">Outros apps</button>
+      </div>
+      <div class="apps-grid" id="appsGrid"></div>
+      <div class="other-apps" id="otherAppsBox">
+        <div class="input-row">
+          <select id="pkgSelect"><option value="">Carregue os pacotes da TV...</option></select>
+          <button class="btn-primary" id="btnLaunchPkg">Abrir</button>
+        </div>
+        <button class="btn-secondary" id="btnLoadPkgs">Atualizar lista de pacotes da TV</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-backdrop" id="helpModal">
+    <div class="modal">
+      <h3>Como ativar o Fire TV Stick (1 vez)</h3>
+      <ol>
+        <li>Na TV, abra <b>Configurações &gt; Meu Fire TV &gt; Informações</b>.</li>
+        <li>Selecione o nome do seu Fire TV e aperte o botão central <b>7 vezes</b> até aparecer <i>"Você já é um desenvolvedor"</i>.</li>
+        <li>Volte uma tela, entre em <b>Opções de desenvolvedor</b> e ative <b>Depuração ADB</b>.</li>
+        <li>Aqui no tablet, clique em <b>Configurar &gt; Buscar na Rede Wi-Fi</b> (ou veja o IP em <i>Meu Fire TV &gt; Informações &gt; Rede</i>).</li>
+        <li>Na primeira conexão, olhe para a TV, marque <b>"Sempre permitir deste computador"</b> e dê <b>OK</b> com o controle físico.</li>
+      </ol>
+      <div style="font-size:0.8rem; color:var(--muted); margin-bottom:12px">
+        Dica: no teclado físico, use Setas, Enter (OK), Esc/Backspace (Voltar), Espaço (Play/Pause), H (Home) e M (Menu).
+      </div>
+      <button class="btn-primary" id="btnCloseHelp" style="width:100%">Entendi</button>
+    </div>
+  </div>
+
+  <script>
+    const toastEl = document.getElementById("toast");
+    const ledEl = document.getElementById("led");
+    const statusTitle = document.getElementById("statusTitle");
+    const statusSub = document.getElementById("statusSub");
+    const connPanel = document.getElementById("connPanel");
+    const ipInput = document.getElementById("ipInput");
+    const foundList = document.getElementById("foundList");
+    const appsGrid = document.getElementById("appsGrid");
+    const otherAppsBox = document.getElementById("otherAppsBox");
+    const pkgSelect = document.getElementById("pkgSelect");
+    const textInput = document.getElementById("textInput");
+    const helpModal = document.getElementById("helpModal");
+
+    let toastTimer = null;
+    function showToast(msg, ms = 2400) {
+      toastEl.textContent = msg;
+      toastEl.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.display = "none"; }, ms);
+    }
+
+    function haptic() {
+      if (navigator.vibrate) navigator.vibrate(14);
+    }
+
+    async function api(url, body = null) {
+      const opts = body === null
+        ? { method: "GET" }
+        : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    function applyStatus(data) {
+      ledEl.className = "led";
+      if (data.connected) {
+        ledEl.classList.add("connected");
+        statusTitle.textContent = data.model ? `Conectado • ${data.model}` : `Conectado • ${data.target}`;
+      } else if (data.state === "unauthorized") {
+        ledEl.classList.add("unauthorized");
+        statusTitle.textContent = "Autorize na tela da TV";
+      } else if (data.state === "unconfigured") {
+        statusTitle.textContent = "Fire Stick não configurado";
+        connPanel.classList.add("open");
+      } else {
+        statusTitle.textContent = `Desconectado (${data.target || "--"})`;
+      }
+      statusSub.textContent = data.message || "";
+      if (data.ip && !ipInput.value) ipInput.value = data.ip;
+
+      if (Array.isArray(data.apps) && !appsGrid.childElementCount) {
+        for (const app of data.apps) {
+          const b = document.createElement("button");
+          b.className = "app-btn";
+          b.style.background = app.bg;
+          b.style.color = app.fg || "#fff";
+          b.textContent = app.label;
+          b.addEventListener("click", () => launchApp(app.id, app.label));
+          appsGrid.appendChild(b);
+        }
+      }
+    }
+
+    async function refreshStatus() {
+      try {
+        const data = await api("/api/status");
+        applyStatus(data);
+      } catch (err) {
+        statusTitle.textContent = "Servidor offline";
+        statusSub.textContent = err.message;
+      }
+    }
+
+    async function sendKey(key, longPress = false) {
+      haptic();
+      try {
+        await api("/api/key", { key, long_press: longPress });
+      } catch (err) {
+        showToast(err.message, 3200);
+        refreshStatus();
+      }
+    }
+
+    async function launchApp(appId, label) {
+      haptic();
+      showToast(`Abrindo ${label || appId}...`, 1500);
+      try {
+        await api("/api/app", { app: appId });
+      } catch (err) {
+        showToast(err.message, 3500);
+      }
+    }
+
+    document.querySelectorAll("[data-key]").forEach((btn) => {
+      let pressTimer = null;
+      let firedLong = false;
+      const allowLong = btn.dataset.longpress === "true";
+
+      btn.addEventListener("pointerdown", () => {
+        firedLong = false;
+        if (allowLong) {
+          pressTimer = setTimeout(() => {
+            firedLong = true;
+            sendKey(btn.dataset.key, true);
+          }, 550);
+        }
+      });
+      btn.addEventListener("pointerup", () => { clearTimeout(pressTimer); });
+      btn.addEventListener("pointercancel", () => { clearTimeout(pressTimer); });
+      btn.addEventListener("click", () => {
+        if (!firedLong) sendKey(btn.dataset.key, false);
+      });
+    });
+
+    document.querySelectorAll("[data-app]").forEach((btn) => {
+      btn.addEventListener("click", () => launchApp(btn.dataset.app, "Configurações"));
+    });
+
+    document.getElementById("btnToggleConn").onclick = () => connPanel.classList.toggle("open");
+    document.getElementById("btnHelp").onclick = () => helpModal.classList.add("open");
+    document.getElementById("btnCloseHelp").onclick = () => helpModal.classList.remove("open");
+    helpModal.onclick = (e) => { if (e.target === helpModal) helpModal.classList.remove("open"); };
+
+    document.getElementById("btnConnect").onclick = async () => {
+      const ip = ipInput.value.trim();
+      if (!ip) { showToast("Digite o IP do Fire Stick."); return; }
+      showToast(`Conectando em ${ip}...`);
+      try {
+        const st = await api("/api/connect", { ip, port: 5555 });
+        applyStatus(st);
+        showToast(st.message, 3200);
+        if (st.connected) connPanel.classList.remove("open");
+      } catch (err) {
+        showToast(err.message, 3400);
+      }
+    };
+
+    document.getElementById("btnDisconnect").onclick = async () => {
+      try {
+        const st = await api("/api/disconnect", {});
+        applyStatus(st);
+        showToast("Desconectado.");
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+
+    document.getElementById("btnDiscover").onclick = async () => {
+      foundList.innerHTML = "<div class='status-sub'>Procurando dispositivos com ADB (porta 5555) no Wi-Fi...</div>";
+      try {
+        const data = await api("/api/discover", {});
+        foundList.innerHTML = "";
+        if (!data.devices.length) {
+          foundList.innerHTML = "<div class='status-sub'>Nenhum dispositivo encontrado com ADB na porta 5555. Verifique se a Depuração ADB está ligada no Fire Stick.</div>";
+          return;
+        }
+        for (const d of data.devices) {
+          const item = document.createElement("div");
+          item.className = "found-item";
+          item.innerHTML = `<span><b>${d.ip}</b> • ${d.model}</span><span style="color:var(--cyan)">${d.state}</span>`;
+          item.onclick = async () => {
+            ipInput.value = d.ip;
+            const st = await api("/api/connect", { ip: d.ip, port: 5555 });
+            applyStatus(st);
+            showToast(st.message, 3200);
+            if (st.connected) connPanel.classList.remove("open");
+          };
+          foundList.appendChild(item);
+        }
+      } catch (err) {
+        foundList.innerHTML = "";
+        showToast(err.message, 3400);
+      }
+    };
+
+    async function sendTextAction(pressEnter = false) {
+      const val = textInput.value;
+      if (!val) { showToast("Digite um texto primeiro."); return; }
+      try {
+        await api("/api/text", { text: val, enter: pressEnter });
+        textInput.value = "";
+        showToast("Texto enviado para a TV.");
+      } catch (err) {
+        showToast(err.message, 3200);
+      }
+    }
+
+    document.getElementById("btnSendText").onclick = () => sendTextAction(false);
+    textInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); sendTextAction(true); }
+    });
+
+    document.getElementById("btnMoreApps").onclick = () => otherAppsBox.classList.toggle("open");
+    document.getElementById("btnLoadPkgs").onclick = async () => {
+      showToast("Listando pacotes da TV...");
+      try {
+        const data = await api("/api/packages");
+        pkgSelect.innerHTML = "";
+        for (const pkg of data.packages) {
+          const opt = document.createElement("option");
+          opt.value = pkg;
+          opt.textContent = pkg;
+          pkgSelect.appendChild(opt);
+        }
+        showToast(`${data.packages.length} pacotes carregados.`);
+      } catch (err) {
+        showToast(err.message, 3200);
+      }
+    };
+    document.getElementById("btnLaunchPkg").onclick = () => {
+      if (pkgSelect.value) launchApp(pkgSelect.value, pkgSelect.value);
+    };
+
+    // Atalhos de teclado físico quando fora das caixas de texto
+    document.addEventListener("keydown", (e) => {
+      if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+      const keyMap = {
+        ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+        Enter: "ok", Escape: "back", Backspace: "back",
+        " ": "play_pause", h: "home", H: "home", m: "menu", M: "menu",
+        "+": "vol_up", "=": "vol_up", "-": "vol_down",
+      };
+      if (keyMap[e.key]) {
+        e.preventDefault();
+        sendKey(keyMap[e.key]);
+      }
+    });
+
+    refreshStatus();
+  </script>
+</body>
+</html>

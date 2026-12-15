@@ -1,0 +1,2 @@
+# Nucleo, Web e Tk usam apenas stdlib Python
+# Opcional para Tray GTK3: PyGObject (gi)

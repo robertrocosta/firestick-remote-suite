@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.env
+build/
+*.apk
+*.ap_
+*.dex
+*.class
+*.idsig
+*.pk8
+*.pem
+*.jks
+*.keystore
+tools/*.jar
+tools/framework_stub.apk
+.DS_Store
